@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart PPE Compliance Monitoring System</title>
+  <style>
+    /* ══════════════════════════════════════════════
+       DESIGN TOKENS — Industrial Dark Theme
+    ══════════════════════════════════════════════ */
+    :root {
+      --bg-base:       #0a0e14;
+      --bg-panel:      #111827;
+      --bg-card:       #1a2235;
+      --bg-card-hover: #1f2a42;
+
+      --border:        #2a3a55;
+      --border-bright: #3a5080;
+
+      --accent:        #00c3ff;  /* electric cyan — industrial HMI feel */
+      --accent-dim:    rgba(0, 195, 255, 0.12);
+
+      --safe:          #00e676;
+      --safe-bg:       rgba(0, 230, 118, 0.10);
+      --safe-border:   rgba(0, 230, 118, 0.35);
+
+      --unsafe:        #ff1744;
+      --unsafe-bg:     rgba(255, 23, 68, 0.10);
+      --unsafe-border: rgba(255, 23, 68, 0.35);
+
+      --warn:          #ff9100;
+      --warn-bg:       rgba(255, 145, 0, 0.10);
+
+      --text-primary:  #e8f0fe;
+      --text-secondary:#8fa3c0;
+      --text-dim:      #4a6080;
+
+      --font-display:  'Courier New', 'Lucida Console', monospace;
+      --font-ui:       'Segoe UI', system-ui, sans-serif;
+
+      --radius:        10px;
+      --radius-sm:     6px;
+    }
+
+    /* ══════════════════════════════════════════════
+       RESET & BASE
+    ══════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ══════════════════════════════════════════════
+       HEADER
+    ══════════════════════════════════════════════ */
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+
+    .header-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .header-subtitle {
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .live-badge {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--unsafe-bg);
+      border: 1px solid var(--unsafe-border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--unsafe);
+      animation: pulse-badge 2s infinite;
+    }
+
+    .live-dot {
+      width: 7px; height: 7px;
+      background: var(--unsafe);
+      border-radius: 50%;
+      animation: blink 1.1s infinite;
+    }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+    @keyframes pulse-badge { 0%,100%{box-shadow:0 0 0 0 rgba(255,23,68,.25)} 50%{box-shadow:0 0 8px 3px rgba(255,23,68,.12)} }
+
+    .clock {
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--text-secondary);
+      letter-spacing: 0.05em;
+    }
+
+    /* ══════════════════════════════════════════════
+       MAIN LAYOUT
+    ══════════════════════════════════════════════ */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      grid-template-rows: auto auto;
+      gap: 20px;
+      padding: 20px 28px;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* ══════════════════════════════════════════════
+       PANEL BASE
+    ══════════════════════════════════════════════ */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 195, 255, 0.03);
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .panel-tag {
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      font-family: var(--font-display);
+    }
+
+    /* ══════════════════════════════════════════════
+       LEFT PANEL — VIDEO FEED
+    ══════════════════════════════════════════════ */
+    .video-panel { grid-row: 1; grid-column: 1; }
+
+    .video-wrapper {
+      position: relative;
+      background: #050810;
+      aspect-ratio: 4/3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-wrapper img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .video-overlay-corner {
+      position: absolute;
+      width: 22px; height: 22px;
+      border-color: var(--accent);
+      border-style: solid;
+      opacity: 0.6;
+    }
+    .video-overlay-corner.tl { top:12px; left:12px; border-width:2px 0 0 2px; }
+    .video-overlay-corner.tr { top:12px; right:12px; border-width:2px 2px 0 0; }
+    .video-overlay-corner.bl { bottom:12px; left:12px; border-width:0 0 2px 2px; }
+    .video-overlay-corner.br { bottom:12px; right:12px; border-width:0 2px 2px 0; }
+
+    .scanline {
+      position: absolute;
+      left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0;
+      animation: scan 3s ease-in-out infinite;
+    }
+    @keyframes scan {
+      0%   { top: 0%;   opacity: 0; }
+      5%   { opacity: 0.6; }
+      95%  { opacity: 0.6; }
+      100% { top: 100%; opacity: 0; }
+    }
+
+    /* ══════════════════════════════════════════════
+       RIGHT PANEL — PPE STATUS
+    ══════════════════════════════════════════════ */
+    .status-panel {
+      grid-row: 1;
+      grid-column: 2;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .status-panel .panel-body {
+      padding: 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ── PPE Item Card ── */
+    .ppe-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+    }
+
+    .ppe-card.detected {
+      border-color: var(--safe-border);
+      background: var(--safe-bg);
+      box-shadow: 0 0 12px rgba(0, 230, 118, 0.08);
+    }
+
+    .ppe-card.missing {
+      border-color: var(--unsafe-border);
+      background: var(--unsafe-bg);
+      box-shadow: 0 0 12px rgba(255, 23, 68, 0.08);
+    }
+
+    .ppe-icon {
+      font-size: 28px;
+      width: 42px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .ppe-info { flex: 1; }
+
+    .ppe-name {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+
+    .ppe-detail {
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+    }
+
+    .ppe-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      min-width: 90px;
+      justify-content: center;
+    }
+
+    .badge-pass {
+      background: var(--safe-bg);
+      border: 1px solid var(--safe-border);
+      color: var(--safe);
+    }
+
+    .badge-fail {
+      background: var(--unsafe-bg);
+      border: 1px solid var(--unsafe-border);
+      color: var(--unsafe);
+      animation: shake 0.4s ease-in-out;
+    }
+
+    @keyframes shake {
+      0%,100%{transform:translateX(0)} 25%{transform:translateX(-3px)} 75%{transform:translateX(3px)}
+    }
+
+    /* ── Score Bar ── */
+    .score-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+    }
+
+    .score-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .score-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .score-value {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      transition: color 0.3s;
+    }
+
+    .score-track {
+      height: 8px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .score-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease, background 0.3s;
+    }
+
+    /* ══════════════════════════════════════════════
+       BOTTOM — FINAL RESULT
+    ══════════════════════════════════════════════ */
+    .result-panel {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+
+    .result-body {
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .result-verdict {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .result-icon {
+      font-size: 48px;
+    }
+
+    .result-text {}
+
+    .verdict-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+
+    .verdict-value {
+      font-family: var(--font-display);
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1;
+      transition: color 0.3s;
+    }
+
+    .verdict-sub {
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      margin-top: 6px;
+      font-weight: 600;
+      transition: color 0.3s;
+    }
+
+    /* Alerts */
+    .alerts-area {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 260px;
+    }
+
+    .alert-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--warn-bg);
+      border: 1px solid rgba(255,145,0,.3);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--warn);
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:none} }
+
+    .no-alerts {
+      font-size: 12px;
+      color: var(--safe);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Timestamp / meta */
+    .result-meta {
+      text-align: right;
+    }
+
+    .meta-line {
+      font-family: var(--font-display);
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+    }
+
+    /* ══════════════════════════════════════════════
+       UTILITY
+    ══════════════════════════════════════════════ */
+    .text-safe   { color: var(--safe); }
+    .text-unsafe { color: var(--unsafe); }
+    .text-warn   { color: var(--warn); }
+    .text-accent { color: var(--accent); }
+
+    /* ══════════════════════════════════════════════
+       NO-PERSON OVERLAY
+    ══════════════════════════════════════════════ */
+    .waiting-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10,14,20,.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      font-family: var(--font-display);
+      color: var(--text-secondary);
+      letter-spacing: 0.08em;
+      font-size: 13px;
+      transition: opacity 0.4s;
+    }
+
+    .waiting-spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     HEADER
+══════════════════════════════════════════ -->
+<header>
+  <div class="header-left">
+    <div class="logo-icon">🦺</div>
+    <div>
+      <div class="header-title">Smart PPE Compliance Monitor</div>
+      <div class="header-subtitle">Edge AI · Industrial Safety System · YOLOv8</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      LIVE
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════
+     MAIN GRID
+══════════════════════════════════════════ -->
+<main>
+
+  <!-- LEFT: Video Feed -->
+  <div class="panel video-panel">
+    <div class="panel-header">
+      <span class="panel-title">📷 Live Webcam Feed</span>
+      <span class="panel-tag">CAM-01 · EDGE NODE</span>
+    </div>
+    <div class="video-wrapper">
+      <!-- MJPEG stream from Flask backend -->
+      <img src="/video_feed" alt="Live PPE Camera Feed" id="videoFeed" />
+
+      <!-- Scan line animation -->
+      <div class="scanline"></div>
+
+      <!-- Corner brackets (HMI aesthetic) -->
+      <div class="video-overlay-corner tl"></div>
+      <div class="video-overlay-corner tr"></div>
+      <div class="video-overlay-corner bl"></div>
+      <div class="video-overlay-corner br"></div>
+
+      <!-- Shown when no person detected -->
+      <div class="waiting-overlay" id="waitingOverlay" style="opacity:0; pointer-events:none;">
+        <div class="waiting-spinner"></div>
+        WAITING FOR WORKER …
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: PPE Status Panel -->
+  <div class="panel status-panel">
+    <div class="panel-header">
+      <span class="panel-title">🛡️ PPE Verification Status</span>
+      <span class="panel-tag" id="lastUpdate">--:--:--</span>
+    </div>
+    <div class="panel-body">
+
+      <!-- Helmet Card -->
+      <div class="ppe-card" id="card-helmet">
+        <div class="ppe-icon">⛑️</div>
+        <div class="ppe-info">
+          <div class="ppe-name">Safety Helmet</div>
+          <div class="ppe-detail">Head protection · Mandatory</div>
+        </div>
+        <div class="ppe-badge badge-fail" id="badge-helmet">
+          ✖ MISSING
+        </div>
+      </div>
+
+      <!-- Vest Card -->
+      <div class="ppe-card" id="card-vest">
+        <div class="ppe-icon">🦺</div>
+        <div class="ppe-info">
+          <div class="ppe-name">Safety Vest</div>
+          <div class="ppe-detail">High-visibility · Mandatory</div>
+        </div>
+        <div class="ppe-badge badge-fail" id="badge-vest">
+          ✖ MISSING
+        </div>
+      </div>
+
+      <!-- Gloves Card
+      <div class="ppe-card" id="card-gloves">
+        <div class="ppe-icon">🧤</div>
+        <div class="ppe-info">
+          <div class="ppe-name">Safety Gloves</div>
+          <div class="ppe-detail">Hand protection · Mandatory</div>
+        </div>
+        <div class="ppe-badge badge-fail" id="badge-gloves">
+          ✖ MISSING
+        </div>
+      </div> -->
+
+      <!-- Score Bar -->
+      <div class="score-section">
+        <div class="score-label">
+          <span class="score-title">Compliance Score</span>
+          <span class="score-value text-unsafe" id="scoreVal">0%</span>
+        </div>
+        <div class="score-track">
+          <div class="score-fill" id="scoreFill" style="width:0%; background:var(--unsafe)"></div>
+        </div>
+      </div>
+
+    </div><!-- /panel-body -->
+  </div><!-- /status-panel -->
+
+  <!-- BOTTOM: Final Result -->
+  <div class="panel result-panel">
+    <div class="panel-header">
+      <span class="panel-title">🔐 Compliance Decision</span>
+      <span class="panel-tag">AUTOMATED GATE CONTROL</span>
+    </div>
+    <div class="result-body">
+
+      <!-- Verdict -->
+      <div class="result-verdict">
+        <div class="result-icon" id="verdictIcon">🔴</div>
+        <div class="result-text">
+          <div class="verdict-label">Safety Status</div>
+          <div class="verdict-value text-unsafe" id="verdictValue">UNSAFE</div>
+          <div class="verdict-sub text-unsafe" id="verdictSub">⛔ ACCESS DENIED</div>
+        </div>
+      </div>
+
+      <!-- Active alerts -->
+      <div class="alerts-area" id="alertsArea">
+        <!-- JS fills this in -->
+      </div>
+
+      <!-- Meta info -->
+      <div class="result-meta">
+        <div class="meta-line">EDGE AI · NO CLOUD</div>
+        <div class="meta-line">MODEL: YOLOv8n</div>
+        <div class="meta-line" id="metaScore">SCORE: 0 / 100</div>
+        <div class="meta-line" id="metaTime">TIME: --:--:--</div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT — Polling + UI update
+══════════════════════════════════════════ -->
+<script>
+  // ── Clock ─────────────────────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    document.getElementById("clock").textContent = now.toLocaleTimeString();
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── Helpers ───────────────────────────────────────────────────────
+  function setPpeCard(name, detected) {
+    const card  = document.getElementById(`card-${name}`);
+    const badge = document.getElementById(`badge-${name}`);
+    if (!card || !badge) return;
+
+    if (detected) {
+      card.className  = "ppe-card detected";
+      badge.className = "ppe-badge badge-pass";
+      badge.textContent = "✔ DETECTED";
+    } else {
+      card.className  = "ppe-card missing";
+      badge.className = "ppe-badge badge-fail";
+      badge.textContent = "✖ MISSING";
+    }
+  }
+
+  function setScore(score) {
+    const val  = document.getElementById("scoreVal");
+    const fill = document.getElementById("scoreFill");
+
+    val.textContent = `${score}%`;
+    fill.style.width = `${score}%`;
+
+    if (score >= 90) {
+      val.className  = "score-value text-safe";
+      fill.style.background = "var(--safe)";
+    } else if (score >= 40) {
+      val.className  = "score-value text-warn";
+      fill.style.background = "var(--warn)";
+    } else {
+      val.className  = "score-value text-unsafe";
+      fill.style.background = "var(--unsafe)";
+    }
+  }
+
+  function setVerdict(status, score) {
+    const icon = document.getElementById("verdictIcon");
+    const val  = document.getElementById("verdictValue");
+    const sub  = document.getElementById("verdictSub");
+
+    if (status === "SAFE") {
+      icon.textContent = "🟢";
+      val.className  = "verdict-value text-safe";
+      val.textContent = "SAFE";
+      sub.className  = "verdict-sub text-safe";
+      sub.textContent = "✅ ACCESS GRANTED";
+    } else {
+      icon.textContent = "🔴";
+      val.className  = "verdict-value text-unsafe";
+      val.textContent = "UNSAFE";
+      sub.className  = "verdict-sub text-unsafe";
+      sub.textContent = "⛔ ACCESS DENIED";
+    }
+
+    document.getElementById("metaScore").textContent = `SCORE: ${score} / 100`;
+  }
+
+  function setAlerts(missing) {
+    const area = document.getElementById("alertsArea");
+    area.innerHTML = "";
+
+    if (missing.length === 0) {
+      area.innerHTML = `<div class="no-alerts">✅ All mandatory PPE detected</div>`;
+      return;
+    }
+
+    const labels = {
+      helmet: "⛑️ Helmet Missing — Head injury risk",
+      vest:   "🦺 Safety Vest Missing — Visibility risk",
+      
+    };
+
+    missing.forEach(item => {
+      const div = document.createElement("div");
+      div.className = "alert-row";
+      div.textContent = labels[item] || `⚠️ ${item} missing`;
+      area.appendChild(div);
+    });
+  }
+
+  // ── Poll /api/status every 800 ms ─────────────────────────────────
+  async function pollStatus() {
+    try {
+      const res  = await fetch("/api/status");
+      const data = await res.json();
+
+      // Person overlay
+      const overlay = document.getElementById("waitingOverlay");
+      overlay.style.opacity = "0" ;
+
+      // PPE cards
+      setPpeCard("helmet", data.helmet);
+      setPpeCard("vest",   data.vest);
+      
+
+      // Score
+      setScore(data.score);
+
+      // Verdict
+      setVerdict(data.status, data.score);
+
+      // Alerts
+      setAlerts(data.missing);
+
+      // Timestamps
+      document.getElementById("lastUpdate").textContent = data.timestamp;
+      document.getElementById("metaTime").textContent = `TIME: ${data.timestamp}`;
+
+    } catch (err) {
+      // Backend not reachable — show offline state
+      console.warn("[PPE Monitor] API unreachable:", err.message);
+    }
+  }
+
+  // Start polling immediately, then every 800 ms
+  pollStatus();
+  setInterval(pollStatus, 800);
+</script>
+</body>
+</html>

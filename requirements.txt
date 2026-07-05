@@ -1,0 +1,17 @@
+# ── Smart PPE Compliance Monitoring System ──────────────────────────
+# Install with:  pip install -r requirements.txt
+
+# Core AI / Computer Vision
+ultralytics>=8.0.0       # YOLOv8 framework (auto-installs torch, torchvision)
+opencv-python>=4.8.0     # Webcam capture and frame processing
+numpy>=1.24.0            # Array operations
+
+# Web server (serves dashboard + MJPEG stream)
+flask>=3.0.0
+
+# Optional: for GPU acceleration
+# torch>=2.0.0+cu118    # Uncomment for CUDA GPU support
+# torchvision>=0.15.0
+
+# Optional: for Streamlit frontend alternative
+# streamlit>=1.28.0
